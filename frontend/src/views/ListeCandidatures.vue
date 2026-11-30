@@ -80,7 +80,7 @@ onMounted(charger)
       </thead>
       <tbody>
         <tr v-for="c in affichees" :key="c.id" class="cliquable" @click="$router.push(`/candidatures/${c.id}`)">
-          <td>{{ c.entreprise }}</td>
+          <td>{{ c.entreprise }} <span v-if="c.secteur === 'PUBLIC'" class="badge">Public</span></td>
           <td>{{ c.poste }}</td>
           <td>{{ c.lieu }}</td>
           <td><span :class="['statut', c.statut]">{{ STATUTS[c.statut] }}</span></td>

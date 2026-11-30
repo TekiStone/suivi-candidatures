@@ -1,27 +1,30 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, STATUTS, nettoyer } from '../api.js'
+import { api, STATUTS, SECTEURS, nettoyer } from '../api.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
 const estNouvelle = computed(() => props.id === 'nouvelle')
 
 const vide = () => ({
-  entreprise: '', poste: '', lieu: '', lien: '', source: '',
+  entreprise: '', poste: '', lieu: '', lien: '', source: '', secteur: 'PRIVE',
   dateCandidature: '', dateLimite: '', dateRelance: '', statut: 'A_ENVOYER', notes: ''
 })
-const contactVide = () => ({ nom: '', fonction: '', email: '', telephone: '', linkedin: '' })
+const contactVide = () => ({ nom: '', fonction: '', email: '', telephone: '', linkedin: '', notes: '', actif: true })
 
 const c = ref(vide())
 const contacts = ref([])
 const nouveauContact = ref(contactVide())
+const enEdition = ref(null)   // id du contact en cours de modification
+const brouillon = ref({})     // copie modifiable de ce contact
 const erreur = ref('')
 const message = ref('')
 
 async function charger() {
   erreur.value = ''
   message.value = ''
+  enEdition.value = null
   if (estNouvelle.value) {
     c.value = vide()
     contacts.value = []
@@ -61,21 +64,40 @@ async function supprimer() {
   }
 }
 
+async function rechargerContacts() {
+  contacts.value = await api.contacts(props.id)
+}
+
 async function ajouterContact() {
   try {
     await api.ajouterContact(props.id, nettoyer(nouveauContact.value))
     nouveauContact.value = contactVide()
-    contacts.value = await api.contacts(props.id)
+    await rechargerContacts()
+  } catch (e) {
+    erreur.value = e.message
+  }
+}
+
+function modifierContact(ct) {
+  enEdition.value = ct.id
+  brouillon.value = { ...ct }
+}
+
+async function enregistrerContact() {
+  try {
+    await api.modifierContact(enEdition.value, nettoyer(brouillon.value))
+    enEdition.value = null
+    await rechargerContacts()
   } catch (e) {
     erreur.value = e.message
   }
 }
 
 async function supprimerContact(ct) {
-  if (!confirm(`Supprimer le contact ${ct.nom} ?`)) return
+  if (!confirm(`Supprimer définitivement le contact ${ct.nom} ?\nPour garder sa trace, préfère le passer en inactif.`)) return
   try {
     await api.supprimerContact(ct.id)
-    contacts.value = await api.contacts(props.id)
+    await rechargerContacts()
   } catch (e) {
     erreur.value = e.message
   }
@@ -105,9 +127,17 @@ watch(() => props.id, charger)
         <option v-for="(libelle, code) in STATUTS" :key="code" :value="code">{{ libelle }}</option>
       </select>
     </label>
+    <label>Secteur
+      <select v-model="c.secteur">
+        <option v-for="(libelle, code) in SECTEURS" :key="code" :value="code">{{ libelle }}</option>
+      </select>
+    </label>
     <label>Date d'envoi<input v-model="c.dateCandidature" type="date" /></label>
     <label>Date limite<input v-model="c.dateLimite" type="date" /></label>
-    <label>Prochaine relance<input v-model="c.dateRelance" type="date" /></label>
+    <label>Prochaine relance
+      <input v-model="c.dateRelance" type="date" />
+      <span class="aide">Calculée automatiquement si vide ou si la date d'envoi change.</span>
+    </label>
     <label class="large">Notes<textarea v-model="c.notes" rows="4"></textarea></label>
     <div class="actions large">
       <button type="submit">{{ estNouvelle ? 'Créer' : 'Enregistrer' }}</button>
@@ -120,17 +150,40 @@ watch(() => props.id, charger)
     <table v-if="contacts.length">
       <thead><tr><th>Nom</th><th>Fonction</th><th>E-mail</th><th>Téléphone</th><th></th></tr></thead>
       <tbody>
-        <tr v-for="ct in contacts" :key="ct.id">
-          <td>
-            {{ ct.nom }}
-            <a v-if="ct.linkedin" :href="ct.linkedin" target="_blank" rel="noopener">(LinkedIn)</a>
-            <div v-if="ct.notes"><small>{{ ct.notes }}</small></div>
-          </td>
-          <td>{{ ct.fonction }}</td>
-          <td><a v-if="ct.email" :href="`mailto:${ct.email}`">{{ ct.email }}</a></td>
-          <td>{{ ct.telephone }}</td>
-          <td><button class="danger petit" @click="supprimerContact(ct)">Supprimer</button></td>
-        </tr>
+        <template v-for="ct in contacts" :key="ct.id">
+          <tr v-if="enEdition === ct.id" class="edition">
+            <td colspan="5">
+              <div class="grille-contact">
+                <input v-model="brouillon.nom" placeholder="Nom *" required />
+                <input v-model="brouillon.fonction" placeholder="Fonction" />
+                <input v-model="brouillon.email" type="email" placeholder="E-mail" />
+                <input v-model="brouillon.telephone" placeholder="Téléphone" />
+                <input v-model="brouillon.linkedin" placeholder="URL LinkedIn" class="large" />
+                <textarea v-model="brouillon.notes" rows="2" placeholder="Notes" class="large"></textarea>
+                <label class="case"><input v-model="brouillon.actif" type="checkbox" /> Contact actif</label>
+                <div class="actions">
+                  <button @click="enregistrerContact">Enregistrer</button>
+                  <button class="secondaire" @click="enEdition = null">Annuler</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr v-else :class="{ inactif: !ct.actif }">
+            <td>
+              {{ ct.nom }}
+              <span v-if="!ct.actif" class="badge gris">inactif</span>
+              <a v-if="ct.linkedin" :href="ct.linkedin" target="_blank" rel="noopener">(LinkedIn)</a>
+              <div v-if="ct.notes"><small>{{ ct.notes }}</small></div>
+            </td>
+            <td>{{ ct.fonction }}</td>
+            <td><a v-if="ct.email" :href="`mailto:${ct.email}`">{{ ct.email }}</a></td>
+            <td>{{ ct.telephone }}</td>
+            <td class="boutons">
+              <button class="petit" @click="modifierContact(ct)">Modifier</button>
+              <button class="danger petit" @click="supprimerContact(ct)">Supprimer</button>
+            </td>
+          </tr>
+        </template>
       </tbody>
     </table>
     <p v-else>Aucun contact pour le moment.</p>
