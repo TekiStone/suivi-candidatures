@@ -26,6 +26,7 @@ export const api = {
   relancer: (id) => requete('POST', `/candidatures/${id}/relancer`),
   contacts: (id) => requete('GET', `/candidatures/${id}/contacts`),
   ajouterContact: (id, c) => requete('POST', `/candidatures/${id}/contacts`, c),
+  modifierContact: (id, c) => requete('PUT', `/contacts/${id}`, c),
   supprimerContact: (id) => requete('DELETE', `/contacts/${id}`)
 }
 
@@ -33,6 +34,8 @@ export const STATUTS = {
   A_ENVOYER: 'À envoyer', ENVOYEE: 'Envoyée', RELANCEE: 'Relancée', ENTRETIEN: 'Entretien',
   OFFRE: 'Offre', REFUSEE: 'Refusée', ABANDONNEE: 'Abandonnée'
 }
+
+export const SECTEURS = { PRIVE: 'Privé (relance à 7 jours)', PUBLIC: 'Public (relance à 30 jours)' }
 
 export const formatDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('fr-FR') : '')
 

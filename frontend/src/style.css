@@ -33,3 +33,14 @@ input, select, textarea { font: inherit; padding: 0.4rem 0.5rem; border: 1px sol
 .actions { display: flex; gap: 0.6rem; }
 form.contact { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 form.contact input { flex: 1 1 160px; }
+.badge { margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 8px; background: #fff3e0; color: #8a5300; font-size: 0.75rem; }
+.badge.gris { background: #eceff3; color: #6b7682; }
+tr.inactif td { opacity: 0.55; }
+tr.edition td { background: var(--fond); }
+.grille-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; }
+.grille-contact .large { grid-column: 1 / -1; }
+.case { display: flex; align-items: center; gap: 0.4rem; font-weight: 400; }
+.aide { font-weight: 400; font-size: 0.8rem; color: #6b7682; }
+.boutons { white-space: nowrap; }
+.boutons button + button { margin-left: 0.3rem; }
+button.secondaire { background: #e3e7ee; color: var(--texte); }
