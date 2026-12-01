@@ -22,7 +22,7 @@ public class ContactController {
     @GetMapping("/candidatures/{id}/contacts")
     public List<Contact> lister(@PathVariable Long id) {
         candidatures.trouver(id);
-        return repo.findByCandidature_IdOrderByNomAsc(id);
+        return repo.findByCandidature_IdOrderByActifDescNomAsc(id);
     }
 
     @PostMapping("/candidatures/{id}/contacts")
