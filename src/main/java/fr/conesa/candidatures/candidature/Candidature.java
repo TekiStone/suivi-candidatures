@@ -26,6 +26,10 @@ public class Candidature {
     @Column(nullable = false, length = 30)
     private Statut statut = Statut.A_ENVOYER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Secteur secteur = Secteur.PRIVE;
+
     @Column(columnDefinition = "text") private String notes;
     @Column(nullable = false, updatable = false) private OffsetDateTime creeLe;
     @Column(nullable = false) private OffsetDateTime modifieLe;
@@ -40,7 +44,9 @@ public class Candidature {
     public void majDepuis(Candidature c) {
         entreprise = c.entreprise; poste = c.poste; lieu = c.lieu; lien = c.lien;
         source = c.source; dateCandidature = c.dateCandidature; dateLimite = c.dateLimite;
-        dateRelance = c.dateRelance; statut = c.statut != null ? c.statut : statut; notes = c.notes;
+        dateRelance = c.dateRelance; notes = c.notes;
+        statut = c.statut != null ? c.statut : statut;
+        secteur = c.secteur != null ? c.secteur : secteur;
     }
 
     public Long getId() { return id; }
@@ -62,6 +68,8 @@ public class Candidature {
     public void setDateRelance(LocalDate v) { dateRelance = v; }
     public Statut getStatut() { return statut; }
     public void setStatut(Statut v) { statut = v; }
+    public Secteur getSecteur() { return secteur; }
+    public void setSecteur(Secteur v) { secteur = v; }
     public String getNotes() { return notes; }
     public void setNotes(String v) { notes = v; }
     public OffsetDateTime getCreeLe() { return creeLe; }

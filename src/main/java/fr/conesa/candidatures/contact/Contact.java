@@ -26,9 +26,12 @@ public class Contact {
     @Column(length = 500) private String linkedin;
     @Column(columnDefinition = "text") private String notes;
 
+    /** Faux quand la personne n'est plus l'interlocuteur (départ, changement de poste...). */
+    @Column(nullable = false) private boolean actif = true;
+
     public void majDepuis(Contact c) {
         nom = c.nom; fonction = c.fonction; email = c.email;
-        telephone = c.telephone; linkedin = c.linkedin; notes = c.notes;
+        telephone = c.telephone; linkedin = c.linkedin; notes = c.notes; actif = c.actif;
     }
 
     public Long getId() { return id; }
@@ -46,4 +49,6 @@ public class Contact {
     public void setLinkedin(String v) { linkedin = v; }
     public String getNotes() { return notes; }
     public void setNotes(String v) { notes = v; }
+    public boolean isActif() { return actif; }
+    public void setActif(boolean v) { actif = v; }
 }

@@ -1,30 +1,52 @@
 package fr.conesa.candidatures.candidature;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class CandidatureServiceTest {
 
-    private final Clock horloge = Clock.fixed(Instant.parse("2026-11-25T09:00:00Z"), ZoneId.of("Europe/Paris"));
-    private final CandidatureService service = new CandidatureService(null, horloge);
+    private final Clock horloge = Clock.fixed(Instant.parse("2026-11-30T09:00:00Z"), ZoneId.of("Europe/Paris"));
+    private final CandidatureRepository repo = mock(CandidatureRepository.class);
+    private final CandidatureService service = new CandidatureService(repo, horloge);
 
     private Candidature candidature(Statut statut, LocalDate envoi) {
         Candidature c = new Candidature();
+        c.setEntreprise("Entreprise");
+        c.setPoste("Poste");
         c.setStatut(statut);
         c.setDateCandidature(envoi);
         return c;
     }
 
+    /** Simule un PUT : la base contient "existante", le client envoie "saisie". */
+    private Candidature modifier(Candidature existante, Candidature saisie) {
+        when(repo.findById(1L)).thenReturn(Optional.of(existante));
+        when(repo.save(any())).thenAnswer(appel -> appel.getArgument(0));
+        return service.modifier(1L, saisie);
+    }
+
     @Test
-    void relancePrevueAJPlus7ApresEnvoi() {
+    void relancePrevueAJPlus7PourLePrive() {
         Candidature c = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
         service.appliquerRegleRelance(c);
         assertThat(c.getDateRelance()).isEqualTo(LocalDate.of(2026, 11, 26));
+    }
+
+    @Test
+    void relancePrevueAJPlus30PourLePublic() {
+        Candidature c = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
+        c.setSecteur(Secteur.PUBLIC);
+        service.appliquerRegleRelance(c);
+        assertThat(c.getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 25));
     }
 
     @Test
@@ -35,18 +57,57 @@ class CandidatureServiceTest {
     }
 
     @Test
-    void relanceManuelleConservee() {
-        Candidature c = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
-        c.setDateRelance(LocalDate.of(2026, 12, 1));
-        service.appliquerRegleRelance(c);
-        assertThat(c.getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 1));
-    }
-
-    @Test
     void plusDeRelanceUneFoisCloturee() {
         Candidature c = candidature(Statut.REFUSEE, LocalDate.of(2026, 11, 19));
         c.setDateRelance(LocalDate.of(2026, 11, 26));
         service.appliquerRegleRelance(c);
         assertThat(c.getDateRelance()).isNull();
+    }
+
+    @Test
+    void changerLaDateDEnvoiRecalculeLaRelance() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
+        existante.setDateRelance(LocalDate.of(2026, 11, 26));
+
+        Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 30));
+        saisie.setDateRelance(LocalDate.of(2026, 11, 26)); // relance non touchée par l'utilisateur
+
+        assertThat(modifier(existante, saisie).getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 7));
+    }
+
+    @Test
+    void relanceSaisieALaMainPrioritaireSurLeRecalcul() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
+        existante.setDateRelance(LocalDate.of(2026, 11, 26));
+
+        Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 30));
+        saisie.setDateRelance(LocalDate.of(2026, 12, 15)); // choisie à la main
+
+        assertThat(modifier(existante, saisie).getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 15));
+    }
+
+    @Test
+    void changerLeSecteurNeTouchePasUneRelanceExistante() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
+        existante.setDateRelance(LocalDate.of(2027, 1, 15));
+
+        Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
+        saisie.setSecteur(Secteur.PUBLIC);
+        saisie.setDateRelance(LocalDate.of(2027, 1, 15));
+
+        assertThat(modifier(existante, saisie).getDateRelance()).isEqualTo(LocalDate.of(2027, 1, 15));
+    }
+
+    @Test
+    void relanceFaiteReplanifieSelonLeSecteur() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
+        existante.setSecteur(Secteur.PUBLIC);
+        when(repo.findById(1L)).thenReturn(Optional.of(existante));
+        when(repo.save(any())).thenAnswer(appel -> appel.getArgument(0));
+
+        Candidature relancee = service.relancer(1L);
+
+        assertThat(relancee.getStatut()).isEqualTo(Statut.RELANCEE);
+        assertThat(relancee.getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 30));
     }
 }
