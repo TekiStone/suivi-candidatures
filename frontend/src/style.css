@@ -44,3 +44,14 @@ tr.edition td { background: var(--fond); }
 .boutons { white-space: nowrap; }
 .boutons button + button { margin-left: 0.3rem; }
 button.secondaire { background: #e3e7ee; color: var(--texte); }
+.chronologie { margin-top: 2rem; }
+.ajout-evenement { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.2rem; }
+.ajout-evenement .description { flex: 1 1 280px; }
+.frise { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 3px solid var(--bleu); }
+.frise li { position: relative; display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 0.8rem; align-items: start; padding: 0.55rem 0 0.55rem 0.8rem; border-bottom: 1px solid #eef1f5; }
+.frise li::before { content: ''; position: absolute; left: -1.5rem; top: 0.9rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--bleu); border: 2px solid #fff; }
+.frise li.auto::before { background: #9aa5b1; }
+.frise .date { font-weight: 600; color: var(--bleu); }
+.frise .type { font-weight: 600; }
+.frise .contact { color: #6b7682; margin-left: 0.3rem; }
+.frise .texte { margin-top: 0.2rem; }

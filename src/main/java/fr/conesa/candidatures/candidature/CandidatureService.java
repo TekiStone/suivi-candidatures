@@ -1,7 +1,10 @@
 package fr.conesa.candidatures.candidature;
 
+import fr.conesa.candidatures.evenement.EvenementService;
+import fr.conesa.candidatures.evenement.TypeEvenement;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -18,12 +21,15 @@ public class CandidatureService {
     public static final int ALERTE_ECHEANCE_JOURS = 3;
     static final Set<Statut> EN_ATTENTE = EnumSet.of(Statut.ENVOYEE, Statut.RELANCEE);
     static final Set<Statut> CLOTUREES = EnumSet.of(Statut.OFFRE, Statut.REFUSEE, Statut.ABANDONNEE);
+    private static final DateTimeFormatter FORMAT_FR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final CandidatureRepository repo;
+    private final EvenementService evenements;
     private final Clock horloge;
 
-    public CandidatureService(CandidatureRepository repo, Clock horloge) {
+    public CandidatureService(CandidatureRepository repo, EvenementService evenements, Clock horloge) {
         this.repo = repo;
+        this.evenements = evenements;
         this.horloge = horloge;
     }
 
@@ -40,17 +46,23 @@ public class CandidatureService {
 
     public Candidature creer(Candidature c) {
         appliquerRegleRelance(c);
-        return repo.save(c);
+        Candidature creee = repo.save(c);
+        if (creee.getDateCandidature() != null && creee.getStatut() != Statut.A_ENVOYER) {
+            evenements.journaliser(creee.getId(), creee.getDateCandidature(), TypeEvenement.ENVOI, "Candidature envoyée");
+        }
+        return creee;
     }
 
     /**
      * Si la date d'envoi change et que la relance n'a pas été modifiée à la main
      * dans la même saisie, la relance est recalculée à partir de la nouvelle date.
+     * Les changements de statut et le premier envoi sont journalisés.
      */
     public Candidature modifier(Long id, Candidature c) {
         Candidature existante = trouver(id);
         LocalDate ancienneDateEnvoi = existante.getDateCandidature();
         LocalDate ancienneRelance = existante.getDateRelance();
+        Statut ancienStatut = existante.getStatut();
 
         existante.majDepuis(c);
 
@@ -60,7 +72,18 @@ public class CandidatureService {
             existante.setDateRelance(null);
         }
         appliquerRegleRelance(existante);
-        return repo.save(existante);
+        Candidature enregistree = repo.save(existante);
+
+        if (ancienneDateEnvoi == null && enregistree.getDateCandidature() != null
+                && enregistree.getStatut() != Statut.A_ENVOYER) {
+            evenements.journaliser(enregistree.getId(), enregistree.getDateCandidature(),
+                TypeEvenement.ENVOI, "Candidature envoyée");
+        }
+        if (ancienStatut != enregistree.getStatut()) {
+            evenements.journaliser(enregistree.getId(), TypeEvenement.CHANGEMENT_STATUT,
+                "Statut : " + ancienStatut.getLibelle() + " → " + enregistree.getStatut().getLibelle());
+        }
+        return enregistree;
     }
 
     public void supprimer(Long id) {
@@ -72,7 +95,10 @@ public class CandidatureService {
         Candidature c = trouver(id);
         c.setStatut(Statut.RELANCEE);
         c.setDateRelance(aujourdhui().plusDays(delaiRelance(c)));
-        return repo.save(c);
+        Candidature enregistree = repo.save(c);
+        evenements.journaliser(enregistree.getId(), TypeEvenement.RELANCE,
+            "Relance effectuée. Prochaine relance le " + enregistree.getDateRelance().format(FORMAT_FR));
+        return enregistree;
     }
 
     @Transactional(readOnly = true)

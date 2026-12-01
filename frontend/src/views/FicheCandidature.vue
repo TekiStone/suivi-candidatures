@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, STATUTS, SECTEURS, nettoyer } from '../api.js'
+import Chronologie from '../components/Chronologie.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -20,6 +21,7 @@ const enEdition = ref(null)   // id du contact en cours de modification
 const brouillon = ref({})     // copie modifiable de ce contact
 const erreur = ref('')
 const message = ref('')
+const compteur = ref(0) // incrémenté pour recharger la chronologie
 
 async function charger() {
   erreur.value = ''
@@ -48,6 +50,7 @@ async function enregistrer() {
     } else {
       c.value = await api.modifier(props.id, nettoyer(c.value))
       message.value = 'Enregistré'
+      compteur.value++
     }
   } catch (e) {
     erreur.value = e.message
@@ -73,6 +76,7 @@ async function ajouterContact() {
     await api.ajouterContact(props.id, nettoyer(nouveauContact.value))
     nouveauContact.value = contactVide()
     await rechargerContacts()
+    compteur.value++
   } catch (e) {
     erreur.value = e.message
   }
@@ -88,6 +92,7 @@ async function enregistrerContact() {
     await api.modifierContact(enEdition.value, nettoyer(brouillon.value))
     enEdition.value = null
     await rechargerContacts()
+    compteur.value++
   } catch (e) {
     erreur.value = e.message
   }
@@ -98,6 +103,7 @@ async function supprimerContact(ct) {
   try {
     await api.supprimerContact(ct.id)
     await rechargerContacts()
+    compteur.value++
   } catch (e) {
     erreur.value = e.message
   }
@@ -197,4 +203,6 @@ watch(() => props.id, charger)
       <button type="submit">Ajouter</button>
     </form>
   </section>
+
+  <Chronologie v-if="!estNouvelle" :candidature-id="id" :contacts="contacts" :rafraichir="compteur" />
 </template>
