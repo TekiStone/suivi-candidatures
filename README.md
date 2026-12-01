@@ -11,6 +11,9 @@ Développée pour mon propre usage pendant ma recherche d'emploi, et déployée 
 - **Relances automatiques** : relance planifiée à J+7 après l'envoi, liste « à relancer », bouton « relance faite » qui replanifie à J+7
 - Alerte sur les dates limites proches (3 jours)
 - Rappel quotidien planifié (tâche `@Scheduled`)
+- Secteur public ou privé : relance à 30 ou 7 jours
+- Contacts modifiables, actifs ou inactifs
+- Chronologie de chaque candidature : événements saisis à la main ou journalisés automatiquement (envoi, relance, changement de statut ou de contact)
 
 ## Stack technique
 | Couche | Technologies |
@@ -18,7 +21,7 @@ Développée pour mon propre usage pendant ma recherche d'emploi, et déployée 
 | Back-end | Java 17, Spring Boot 4, Spring Web MVC, Spring Data JPA (Hibernate), Bean Validation |
 | Base de données | PostgreSQL, migrations versionnées avec Flyway |
 | Front-end | Vue.js 3 (Composition API), Vue Router, Vite |
-| Tests | JUnit 5, AssertJ (règles métier testées avec une horloge injectée) |
+| Tests | JUnit 5, AssertJ, Mockito (règles métier testées avec une horloge injectée) |
 | Exploitation | Linux (LXC sur Proxmox), service systemd, GitHub Actions |
 
 ## Architecture

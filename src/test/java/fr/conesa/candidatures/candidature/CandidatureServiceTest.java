@@ -2,9 +2,15 @@ package fr.conesa.candidatures.candidature;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import fr.conesa.candidatures.evenement.EvenementService;
+import fr.conesa.candidatures.evenement.TypeEvenement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,7 +22,8 @@ class CandidatureServiceTest {
 
     private final Clock horloge = Clock.fixed(Instant.parse("2026-11-30T09:00:00Z"), ZoneId.of("Europe/Paris"));
     private final CandidatureRepository repo = mock(CandidatureRepository.class);
-    private final CandidatureService service = new CandidatureService(repo, horloge);
+    private final EvenementService evenements = mock(EvenementService.class);
+    private final CandidatureService service = new CandidatureService(repo, evenements, horloge);
 
     private Candidature candidature(Statut statut, LocalDate envoi) {
         Candidature c = new Candidature();
@@ -68,9 +75,8 @@ class CandidatureServiceTest {
     void changerLaDateDEnvoiRecalculeLaRelance() {
         Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
         existante.setDateRelance(LocalDate.of(2026, 11, 26));
-
         Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 30));
-        saisie.setDateRelance(LocalDate.of(2026, 11, 26)); // relance non touchée par l'utilisateur
+        saisie.setDateRelance(LocalDate.of(2026, 11, 26));
 
         assertThat(modifier(existante, saisie).getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 7));
     }
@@ -79,9 +85,8 @@ class CandidatureServiceTest {
     void relanceSaisieALaMainPrioritaireSurLeRecalcul() {
         Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
         existante.setDateRelance(LocalDate.of(2026, 11, 26));
-
         Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 30));
-        saisie.setDateRelance(LocalDate.of(2026, 12, 15)); // choisie à la main
+        saisie.setDateRelance(LocalDate.of(2026, 12, 15));
 
         assertThat(modifier(existante, saisie).getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 15));
     }
@@ -90,7 +95,6 @@ class CandidatureServiceTest {
     void changerLeSecteurNeTouchePasUneRelanceExistante() {
         Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
         existante.setDateRelance(LocalDate.of(2027, 1, 15));
-
         Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
         saisie.setSecteur(Secteur.PUBLIC);
         saisie.setDateRelance(LocalDate.of(2027, 1, 15));
@@ -99,7 +103,7 @@ class CandidatureServiceTest {
     }
 
     @Test
-    void relanceFaiteReplanifieSelonLeSecteur() {
+    void relanceFaiteReplanifieEtJournalise() {
         Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 25));
         existante.setSecteur(Secteur.PUBLIC);
         when(repo.findById(1L)).thenReturn(Optional.of(existante));
@@ -109,5 +113,27 @@ class CandidatureServiceTest {
 
         assertThat(relancee.getStatut()).isEqualTo(Statut.RELANCEE);
         assertThat(relancee.getDateRelance()).isEqualTo(LocalDate.of(2026, 12, 30));
+        verify(evenements).journaliser(any(), eq(TypeEvenement.RELANCE), anyString());
+    }
+
+    @Test
+    void changementDeStatutJournalise() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
+        Candidature saisie = candidature(Statut.ENTRETIEN, LocalDate.of(2026, 11, 19));
+
+        modifier(existante, saisie);
+
+        verify(evenements).journaliser(any(), eq(TypeEvenement.CHANGEMENT_STATUT), eq("Statut : Envoyée → Entretien"));
+    }
+
+    @Test
+    void pasDEvenementDeStatutSiLeStatutNeChangePas() {
+        Candidature existante = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
+        Candidature saisie = candidature(Statut.ENVOYEE, LocalDate.of(2026, 11, 19));
+        saisie.setNotes("Simple modification des notes");
+
+        modifier(existante, saisie);
+
+        verify(evenements, never()).journaliser(any(), eq(TypeEvenement.CHANGEMENT_STATUT), anyString());
     }
 }

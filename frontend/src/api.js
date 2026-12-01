@@ -27,7 +27,11 @@ export const api = {
   contacts: (id) => requete('GET', `/candidatures/${id}/contacts`),
   ajouterContact: (id, c) => requete('POST', `/candidatures/${id}/contacts`, c),
   modifierContact: (id, c) => requete('PUT', `/contacts/${id}`, c),
-  supprimerContact: (id) => requete('DELETE', `/contacts/${id}`)
+  supprimerContact: (id) => requete('DELETE', `/contacts/${id}`),
+  evenements: (id) => requete('GET', `/candidatures/${id}/evenements`),
+  ajouterEvenement: (id, e) => requete('POST', `/candidatures/${id}/evenements`, e),
+  modifierEvenement: (id, e) => requete('PUT', `/evenements/${id}`, e),
+  supprimerEvenement: (id) => requete('DELETE', `/evenements/${id}`)
 }
 
 export const STATUTS = {
@@ -37,7 +41,22 @@ export const STATUTS = {
 
 export const SECTEURS = { PRIVE: 'Privé (relance à 7 jours)', PUBLIC: 'Public (relance à 30 jours)' }
 
+export const TYPES_EVENEMENT = {
+  ENVOI: { libelle: 'Envoi', icone: '📤' },
+  RELANCE: { libelle: 'Relance', icone: '🔁' },
+  MAIL: { libelle: 'Mail', icone: '✉️' },
+  APPEL: { libelle: 'Appel', icone: '📞' },
+  REPONSE: { libelle: 'Réponse reçue', icone: '📩' },
+  ENTRETIEN: { libelle: 'Entretien', icone: '🤝' },
+  CHANGEMENT_CONTACT: { libelle: 'Changement de contact', icone: '🔀' },
+  CHANGEMENT_STATUT: { libelle: 'Changement de statut', icone: '🏷️' },
+  NOTE: { libelle: 'Note', icone: '📝' }
+}
+
 export const formatDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('fr-FR') : '')
+
+/** Date du jour au format AAAA-MM-JJ, en heure locale (et non UTC). */
+export const aujourdhui = () => new Date().toLocaleDateString('sv-SE')
 
 /** Prépare un objet pour l'API : champs vides en null, champs techniques retirés. */
 export function nettoyer(objet) {
